@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Serie de Fourier — Visualizador Interactivo</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg-secondary: #f5f5f2;
+      --bg-card: #ffffff;
+      --text-primary: #1a1a18;
+      --text-secondary: #6b6b67;
+      --text-tertiary: #9b9b96;
+      --border: rgba(0,0,0,0.12);
+      --border-strong: rgba(0,0,0,0.25);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --blue: #3266ad;
+      --coral: #d85a30;
+      --teal: #1d9e75;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a;
+        --bg-secondary: #252522;
+        --bg-card: #252522;
+        --text-primary: #f0ede6;
+        --text-secondary: #a0a09a;
+        --text-tertiary: #6b6b66;
+        --border: rgba(255,255,255,0.1);
+        --border-strong: rgba(255,255,255,0.2);
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: var(--text-primary);
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 28px;
+      line-height: 1.6;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 0.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 7px 15px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .tab-btn:hover { background: var(--bg-secondary); color: var(--text-primary); }
+    .tab-btn.active {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      font-weight: 500;
+    }
+
+    .signal-info {
+      background: var(--bg-secondary);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      border: 0.5px solid var(--border);
+    }
+
+    .signal-info h2 {
+      font-size: 15px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .signal-info .desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .signal-info .formula {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-family: 'Courier New', monospace;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .slider-row label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    input[type=range] {
+      flex: 1;
+      min-width: 160px;
+      height: 4px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .n-val {
+      font-size: 24px;
+      font-weight: 500;
+      min-width: 32px;
+      text-align: center;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 340px;
+      margin-bottom: 20px;
+    }
+
+    .spec-wrap {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      margin-bottom: 8px;
+    }
+
+    .spec-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .coef-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .coef-card {
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .coef-card .label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-bottom: 5px;
+    }
+
+    .coef-card .val {
+      font-size: 13px;
+      font-weight: 500;
+      font-family: 'Courier New', monospace;
+      line-height: 1.7;
+    }
+
+    .legend {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .leg-line {
+      display: inline-block;
+      width: 28px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .leg-bar {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1.5px solid var(--teal);
+      background: rgba(29,158,117,0.3);
+    }
+
+    section { margin-bottom: 28px; }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      text-transform: none;
+    }
+
+    hr {
+      border: none;
+      border-top: 0.5px solid var(--border);
+      margin: 20px 0;
+    }
+
+    footer {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      text-align: center;
+      padding-top: 16px;
+      border-top: 0.5px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Serie de Fourier — Visualizador Interactivo</h1>
+  <p class="subtitle">Selecciona una señal periódica, ajusta el número de armónicos y observa cómo la serie de Fourier converge a la señal original.</p>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="setSignal(0)">x(t) = 1 + |t|</button>
+    <button class="tab-btn" onclick="setSignal(1)">Onda cuadrada</button>
+    <button class="tab-btn" onclick="setSignal(2)">Diente de sierra</button>
+  </div>
+
+  <div class="signal-info">
+    <h2 id="sig-title">x(t) = 1 + |t|, T = 2</h2>
+    <p class="desc" id="sig-desc">Señal par — solo coeficientes coseno (bₙ = 0)</p>
+    <p class="formula" id="sig-formula">a₀ = 3/2,  aₙ = 2((-1)ⁿ - 1) / (n²π²)</p>
+  </div>
+
+  <div class="slider-row">
+    <label>Número de armónicos N =</label>
+    <input type="range" min="1" max="5" value="1" id="nSlider" oninput="updateN(this.value)">
+    <span class="n-val" id="nVal">1</span>
+  </div>
+
+  <div class="legend">
+    <span><span class="leg-line" style="background:#3266ad;"></span>Señal original</span>
+    <span><span class="leg-line" style="background:#d85a30; border-top: 2px dashed #d85a30;"></span>Aproximación de Fourier</span>
+    <span><span class="leg-bar"></span>Espectro |cₙ|</span>
+  </div>
+
+  <section>
+    <div class="chart-wrap">
+      <canvas id="mainChart" role="img" aria-label="Señal original vs aproximación de Fourier"></canvas>
+    </div>
+  </section>
+
+  <section>
+    <p class="section-title">Coeficientes calculados</p>
+    <div class="coef-grid" id="coefCards"></div>
+  </section>
+
+  <hr>
+
+  <section>
+    <div class="spec-wrap">
+      <canvas id="specChart" role="img" aria-label="Espectro de amplitud de los coeficientes de Fourier"></canvas>
+    </div>
+    <p class="spec-label">Espectro de amplitud |cₙ| — cada barra es un armónico</p>
+  </section>
+
+  <footer>Serie de Fourier — cálculo analítico + visualización con Chart.js</footer>
+</div>
+
+<script>
+const PI = Math.PI;
+
+const signals = [
+  {
+    name: 'x(t) = 1 + |t|,  T = 2',
+    desc: 'Señal par — solo coeficientes coseno (bₙ = 0)',
+    formula: 'a₀ = 3/2,   aₙ = 2((-1)ⁿ - 1) / (n²π²)',
+    T: 2,
+    fn: t => 1 + Math.abs(t - Math.round(t / 2) * 2),
+    coeffs: N => {
+      const a = [], b = [];
+      for (let n = 1; n <= N; n++) {
+        a.push((2 * (Math.pow(-1, n) - 1)) / (n * n * PI * PI));
+        b.push(0);
+      }
+      return { a0: 3 / 2, a, b };
+    },
+    reconstruct: (t, N) => {
+      let s = 3 / 2;
+      for (let n = 1; n <= N; n++) {
+        s += (2 * (Math.pow(-1, n) - 1)) / (n * n * PI * PI) * Math.cos(2 * PI * n * t / 2);
+      }
+      return s;
+    }
+  },
+  {
+    name: 'Onda cuadrada,  T = 2',
+    desc: 'Señal impar — solo coeficientes seno (aₙ = 0)',
+    formula: 'bₙ = 4/(nπ) para n impar,   bₙ = 0 para n par',
+    T: 2,
+    fn: t => {
+      const tt = t - Math.floor((t + 1) / 2) * 2;
+      return tt >= 0 ? 1 : -1;
+    },
+    coeffs: N => {
+      const a = [], b = [];
+      for (let n = 1; n <= N; n++) { a.push(0); b.push(n % 2 === 1 ? 4 / (n * PI) : 0); }
+      return { a0: 0, a, b };
+    },
+    reconstruct: (t, N) => {
+      let s = 0;
+      for (let n = 1; n <= N; n++) {
+        if (n % 2 === 1) s += (4 / (n * PI)) * Math.sin(2 * PI * n * t / 2);
+      }
+      return s;
+    }
+  },
+  {
+    name: 'Diente de sierra,  T = 2',
+    desc: 'Señal impar — bₙ = (-1)ⁿ⁺¹ · 2/(nπ)',
+    formula: 'bₙ = (-1)ⁿ⁺¹ · 2/(nπ),   a₀ = 0,   aₙ = 0',
+    T: 2,
+    fn: t => {
+      const tt = ((t % 2) + 2) % 2;
+      return tt - 1;
+    },
+    coeffs: N => {
+      const a = [], b = [];
+      for (let n = 1; n <= N; n++) { a.push(0); b.push(Math.pow(-1, n + 1) * 2 / (n * PI)); }
+      return { a0: 0, a, b };
+    },
+    reconstruct: (t, N) => {
+      let s = 0;
+      for (let n = 1; n <= N; n++) {
+        s += Math.pow(-1, n + 1) * (2 / (n * PI)) * Math.sin(2 * PI * n * t / 2);
+      }
+      return s;
+    }
+  }
+];
+
+let currentSig = 0, currentN = 1;
+let mainChart = null, specChart = null;
+
+function linspace(a, b, n) {
+  const arr = [], step = (b - a) / (n - 1);
+  for (let i = 0; i < n; i++) arr.push(a + i * step);
+  return arr;
+}
+
+function isDarkMode() {
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function buildCharts() {
+  const sig = signals[currentSig];
+  const N = currentN;
+  const ts = linspace(-sig.T * 1.5, sig.T * 1.5, 700);
+  const orig = ts.map(t => sig.fn(t));
+  const approx = ts.map(t => sig.reconstruct(t, N));
+
+  const dark = isDarkMode();
+  const gridColor = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+  const tickColor = dark ? '#888' : '#999';
+
+  const mainCtx = document.getElementById('mainChart').getContext('2d');
+  if (mainChart) mainChart.destroy();
+  mainChart = new Chart(mainCtx, {
+    type: 'line',
+    data: {
+      labels: ts,
+      datasets: [
+        {
+          label: 'Señal original',
+          data: orig,
+          borderColor: '#3266ad',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          tension: 0
+        },
+        {
+          label: `Serie de Fourier (N=${N})`,
+          data: approx,
+          borderColor: '#d85a30',
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.1,
+          borderDash: [7, 4]
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: items => `t = ${parseFloat(items[0].label).toFixed(3)}`,
+            label: item => `${item.dataset.label}: ${parseFloat(item.raw).toFixed(4)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            maxTicksLimit: 9,
+            color: tickColor,
+            font: { size: 11 },
+            callback: (v, i) => ts[i] !== undefined ? ts[i].toFixed(1) : ''
+          },
+          grid: { color: gridColor },
+          title: { display: true, text: 't', color: tickColor, font: { size: 12 } }
+        },
+        y: {
+          ticks: { color: tickColor, font: { size: 11 }, callback: v => parseFloat(v).toFixed(1) },
+          grid: { color: gridColor },
+          title: { display: true, text: 'x(t)', color: tickColor, font: { size: 12 } }
+        }
+      }
+    }
+  });
+
+  const { a0, a, b } = sig.coeffs(N);
+  const amplitudes = [Math.abs(a0)];
+  const labelsSpec = ['a₀'];
+  for (let n = 1; n <= N; n++) {
+    amplitudes.push(Math.sqrt(a[n-1] ** 2 + b[n-1] ** 2));
+    labelsSpec.push(`n=${n}`);
+  }
+
+  const specCtx = document.getElementById('specChart').getContext('2d');
+  if (specChart) specChart.destroy();
+  specChart = new Chart(specCtx, {
+    type: 'bar',
+    data: {
+      labels: labelsSpec,
+      datasets: [{
+        label: 'Amplitud |cₙ|',
+        data: amplitudes,
+        backgroundColor: 'rgba(29,158,117,0.35)',
+        borderColor: '#1d9e75',
+        borderWidth: 1.5,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: tickColor, font: { size: 12 } }, grid: { display: false } },
+        y: {
+          ticks: { color: tickColor, font: { size: 11 }, callback: v => v.toFixed(3) },
+          grid: { color: gridColor },
+          beginAtZero: true
+        }
+      }
+    }
+  });
+
+  updateCoefCards(a0, a, b, N);
+}
+
+function updateCoefCards(a0, a, b, N) {
+  const container = document.getElementById('coefCards');
+  let html = `<div class="coef-card">
+    <div class="label">a₀ (valor medio)</div>
+    <div class="val">${a0.toFixed(5)}</div>
+  </div>`;
+  for (let n = 1; n <= N; n++) {
+    const an = a[n-1], bn = b[n-1];
+    const amp = Math.sqrt(an**2 + bn**2);
+    html += `<div class="coef-card">
+      <div class="label">Armónico n = ${n}</div>
+      <div class="val">a${n} = ${an.toFixed(5)}<br>b${n} = ${bn.toFixed(5)}<br>|c${n}| = ${amp.toFixed(5)}</div>
+    </div>`;
+  }
+  container.innerHTML = html;
+}
+
+function setSignal(idx) {
+  currentSig = idx;
+  document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  const sig = signals[idx];
+  document.getElementById('sig-title').textContent = sig.name;
+  document.getElementById('sig-desc').textContent = sig.desc;
+  document.getElementById('sig-formula').textContent = sig.formula;
+  buildCharts();
+}
+
+function updateN(val) {
+  currentN = parseInt(val);
+  document.getElementById('nVal').textContent = val;
+  buildCharts();
+}
+
+buildCharts();
+</script>
+</body>
+</html>
